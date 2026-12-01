@@ -108,6 +108,15 @@ id	select_type	table	partitions	type	possible_keys	key	key_len	ref	rows	filtered
 
 Notes: Q1 uses `idx_tasks_user_status_created` with `Backward index scan` (no filesort) and Q3 uses `idx_tasks_user_status_created` as a covering index (`Using index`). With only 3 rows in `tasks`, MySQL's optimizer chooses a full table scan + hash join for Q2; at larger row counts it switches to `idx_tasks_created` backwards + `eq_ref` on `users.PRIMARY`.
 
+## Docker setup (Task 4)
+
+Single-command container stack defined in `docker-compose.yml`:
+- **`db` (`mysql:8.0`)**: auto-loads `db/schema.sql` via `/docker-entrypoint-initdb.d/`, persists data in the `db_data` volume, and exposes a `mysqladmin ping` healthcheck.
+- **`backend` (`backend/Dockerfile`)**: PHP 8.3 + Apache (`pdo_mysql`, `mod_rewrite`, Composer PSR-4 autoload). Waits for `db` to be healthy (`condition: service_healthy`), runs `bin/seed.php` idempotently on boot via `docker-entrypoint.sh`, and exposes `:8080`.
+- **`frontend` (`frontend/Dockerfile`)**: multi-stage build (`node:20-alpine` builds Vite bundle → `nginx:alpine` serves static assets on `:3000` and proxies `/api/` to `backend:80`).
+- **`phpmyadmin` (`phpmyadmin:5`)**: connected to `db`, exposed on `:8081`.
+- **Configuration**: all credentials and secrets are injected from `.env` (with dev-safe defaults in `docker-compose.yml`), never baked into images.
+
 ## Task 5 — Node/Express + PostgreSQL (described, not built)
 
 Porting `GET /api/tasks`:
